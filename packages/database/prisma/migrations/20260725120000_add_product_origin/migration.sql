@@ -1,0 +1,3 @@
+CREATE TYPE "ProductOrigin" AS ENUM ('IMPORTED', 'DOMESTIC');
+
+ALTER TABLE "Product" ADD COLUMN "origin" "ProductOrigin" NOT NULL DEFAULT 'DOMESTIC';

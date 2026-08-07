@@ -1,0 +1,485 @@
+openapi: 3.1.0
+info:
+  title: RoseLighting API
+  version: 1.0.0
+  description: Baseline HTTP contract for RCP B2C MVP. PostgreSQL is authoritative.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+  /auth/otp/request:
+    post:
+      operationId: requestOtp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone]
+              properties:
+                phone: { type: string, minLength: 10, maxLength: 20 }
+      responses:
+        "202":
+          description: OTP accepted for delivery
+        default: { $ref: "#/components/responses/Error" }
+  /auth/otp/verify:
+    post:
+      operationId: verifyOtp
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone: { type: string }
+                code: { type: string, minLength: 4, maxLength: 8 }
+      responses:
+        "200":
+          description: Authenticated session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthTokens"
+        default: { $ref: "#/components/responses/Error" }
+  /categories:
+    get:
+      operationId: listCategories
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: Category tree roots
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Category" }
+  /products:
+    get:
+      operationId: listProducts
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/AcceptLanguage"
+        - $ref: "#/components/parameters/Cursor"
+        - name: categorySlug
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Cursor-paginated products
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/ProductSummary" }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+  /products/{slug}:
+    get:
+      operationId: getProductBySlug
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: Product detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProductDetail" }
+        default: { $ref: "#/components/responses/Error" }
+  /cart:
+    get:
+      operationId: getCart
+      responses:
+        "200":
+          description: Active cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+    post:
+      operationId: addCartItem
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variantId, quantity]
+              properties:
+                variantId: { type: string, format: uuid }
+                quantity: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: Updated cart
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Cart" }
+        default: { $ref: "#/components/responses/Error" }
+  /checkout:
+    post:
+      operationId: checkout
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shippingAddress]
+              properties:
+                shippingAddress:
+                  type: object
+                  required: [fullName, line1, city, postalCode, phone]
+                  properties:
+                    fullName: { type: string }
+                    line1: { type: string }
+                    city: { type: string }
+                    postalCode: { type: string }
+                    phone: { type: string }
+      responses:
+        "201":
+          description: Order created and awaiting payment
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        default: { $ref: "#/components/responses/Error" }
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Order
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        default: { $ref: "#/components/responses/Error" }
+  /payments/sandbox/complete:
+    post:
+      operationId: completeSandboxPayment
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Payment recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/orders:
+    get:
+      operationId: listAdminOrders
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [PLACED, PAID, PREPARING, SHIPPED, COMPLETED, CANCELLED]
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: Admin order list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: "#/components/schemas/Order" }
+                  meta: { $ref: "#/components/schemas/PageMeta" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/orders/{id}:
+    get:
+      operationId: getAdminOrder
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Order" }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/inventory:
+    get:
+      operationId: listAdminInventory
+      responses:
+        "200":
+          description: Inventory rows
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      required: [sku, onHand, reserved, available]
+                      properties:
+                        sku: { type: string }
+                        productName: { type: string }
+                        warehouseCode: { type: string }
+                        onHand: { type: integer }
+                        reserved: { type: integer }
+                        available: { type: integer }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/inventory/adjust:
+    post:
+      operationId: adjustInventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sku, delta]
+              properties:
+                sku: { type: string }
+                delta: { type: integer }
+                warehouseCode: { type: string }
+                reason: { type: string }
+      responses:
+        "200":
+          description: Updated inventory row
+        default: { $ref: "#/components/responses/Error" }
+  /orders/{id}/invoice:
+    get:
+      operationId: getOrderInvoice
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: HTML invoice
+          content:
+            text/html:
+              schema: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+  /admin/media/upload:
+    post:
+      operationId: uploadMedia
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Uploaded media asset
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, url]
+                properties:
+                  id: { type: string, format: uuid }
+                  url: { type: string }
+                  mimeType: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      schema: { type: string, enum: [en, fa], default: fa }
+    Cursor:
+      name: cursor
+      in: query
+      schema: { type: string, maxLength: 512 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+  responses:
+    Error:
+      description: Stable machine-readable error
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [ok] }
+        service: { type: string }
+    Money:
+      type: object
+      required: [amountMinor, currency]
+      properties:
+        amountMinor: { type: integer, format: int64, minimum: 0 }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+    AuthTokens:
+      type: object
+      required: [accessToken, refreshToken, user]
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        user:
+          type: object
+          required: [id, phone, roles]
+          properties:
+            id: { type: string, format: uuid }
+            phone: { type: string }
+            roles:
+              type: array
+              items: { type: string }
+    Category:
+      type: object
+      required: [id, slug, name, children]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        children:
+          type: array
+          items: { $ref: "#/components/schemas/Category" }
+    ProductSummary:
+      type: object
+      required: [id, slug, name, status, price]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        status: { type: string, enum: [DRAFT, ACTIVE, ARCHIVED] }
+        price: { $ref: "#/components/schemas/Money" }
+        imageUrl: { type: [string, "null"] }
+    ProductDetail:
+      allOf:
+        - $ref: "#/components/schemas/ProductSummary"
+        - type: object
+          required: [description, variants, category]
+          properties:
+            description: { type: string }
+            category: { $ref: "#/components/schemas/Category" }
+            variants:
+              type: array
+              items:
+                type: object
+                required: [id, sku, price, available]
+                properties:
+                  id: { type: string, format: uuid }
+                  sku: { type: string }
+                  price: { $ref: "#/components/schemas/Money" }
+                  available: { type: integer, minimum: 0 }
+    Cart:
+      type: object
+      required: [id, items, subtotal]
+      properties:
+        id: { type: string, format: uuid }
+        items:
+          type: array
+          items:
+            type: object
+            required: [variantId, sku, name, quantity, unitPrice, lineTotal]
+            properties:
+              variantId: { type: string, format: uuid }
+              sku: { type: string }
+              name: { type: string }
+              quantity: { type: integer }
+              unitPrice: { $ref: "#/components/schemas/Money" }
+              lineTotal: { $ref: "#/components/schemas/Money" }
+        subtotal: { $ref: "#/components/schemas/Money" }
+    Order:
+      type: object
+      required: [id, number, status, items, total, currency]
+      properties:
+        id: { type: string, format: uuid }
+        number: { type: string }
+        status:
+          type: string
+          enum: [PLACED, PAID, PREPARING, SHIPPED, COMPLETED, CANCELLED]
+        items:
+          type: array
+          items:
+            type: object
+            required: [sku, name, quantity, unitPriceMinor]
+            properties:
+              sku: { type: string }
+              name: { type: string }
+              quantity: { type: integer }
+              unitPriceMinor: { type: integer, format: int64 }
+        total: { $ref: "#/components/schemas/Money" }
+        currency: { type: string }
+    PageMeta:
+      type: object
+      required: [hasMore]
+      properties:
+        nextCursor: { type: [string, "null"] }
+        hasMore: { type: boolean }
+    Problem:
+      type: object
+      required: [type, title, status, code, correlationId]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        code: { type: string, pattern: "^[A-Z0-9_]+$" }
+        detail: { type: string }
+        correlationId: { type: string }

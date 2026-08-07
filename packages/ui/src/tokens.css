@@ -1,0 +1,31 @@
+:root {
+  --rcp-color-bg: #fbfaf6;
+  --rcp-color-surface: #ffffff;
+  --rcp-color-text: #021a24;
+  --rcp-color-muted: #557079;
+  --rcp-color-brass: #c2a46a;
+  --rcp-color-brass-deep: #9d7a3c;
+  --rcp-color-logo-gradient: linear-gradient(
+    180deg,
+    #C2A46A 0%,
+    #B08D57 45%,
+    #9D7A3C 100%
+  );
+  --rcp-color-brand-gradient: linear-gradient(
+    135deg,
+    #021A24 0%,
+    #002C38 25%,
+    #003F4A 50%,
+    #0A5561 75%,
+    #137181 100%
+  );
+  --rcp-space-1: 0.25rem;
+  --rcp-space-2: 0.5rem;
+  --rcp-space-3: 1rem;
+  --rcp-space-4: 1.5rem;
+  --rcp-space-5: 2.5rem;
+  --rcp-font-display: "Playfair Display", Georgia, serif;
+  --rcp-font-body: "Vazirmatn", Tahoma, sans-serif;
+  --rcp-motion-fast: 160ms ease;
+  --rcp-motion-med: 280ms ease;
+}
