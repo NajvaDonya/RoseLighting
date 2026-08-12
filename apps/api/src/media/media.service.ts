@@ -6,6 +6,7 @@ import { mkdir, writeFile } from "fs/promises";
 import { dirname, join } from "path";
 import { PrismaService } from "../platform/prisma.service";
 import { problem } from "../platform/http-error";
+import type { UpdateMediaDto } from "./dto/update-media.dto";
 
 const ALLOWED_MIME = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -48,7 +49,49 @@ export class MediaService {
     }
   }
 
-  async upload(file: Express.Multer.File) {
+  private serialize(asset: {
+    id: string;
+    key: string;
+    url: string;
+    mimeType: string;
+    sizeBytes: number;
+    alt: string | null;
+    focalX: number;
+    focalY: number;
+    width: number | null;
+    height: number | null;
+    folder: string | null;
+    createdAt: Date;
+  }) {
+    return {
+      id: asset.id,
+      key: asset.key,
+      url: asset.url,
+      mimeType: asset.mimeType,
+      sizeBytes: asset.sizeBytes,
+      alt: asset.alt,
+      focalX: asset.focalX,
+      focalY: asset.focalY,
+      width: asset.width,
+      height: asset.height,
+      folder: asset.folder,
+      createdAt: asset.createdAt.toISOString(),
+    };
+  }
+
+  async list(folder?: string) {
+    const assets = await this.prisma.mediaAsset.findMany({
+      where: {
+        deletedAt: null,
+        ...(folder ? { folder } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    return { data: assets.map((a) => this.serialize(a)) };
+  }
+
+  async upload(file: Express.Multer.File, opts?: { alt?: string; folder?: string }) {
     if (!file?.buffer?.length) {
       throw problem(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "File required");
     }
@@ -78,16 +121,35 @@ export class MediaService {
         url,
         mimeType: file.mimetype,
         sizeBytes: file.size,
+        alt: opts?.alt?.trim() || null,
+        folder: opts?.folder?.trim() || "products",
+        focalX: 0.5,
+        focalY: 0.5,
       },
     });
 
-    return {
-      id: asset.id,
-      key: asset.key,
-      url: asset.url,
-      mimeType: asset.mimeType,
-      sizeBytes: asset.sizeBytes,
-    };
+    return this.serialize(asset);
+  }
+
+  async update(id: string, dto: UpdateMediaDto) {
+    const existing = await this.prisma.mediaAsset.findFirst({
+      where: { id, deletedAt: null },
+    });
+    if (!existing) {
+      throw problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "رسانه یافت نشد.");
+    }
+
+    const asset = await this.prisma.mediaAsset.update({
+      where: { id },
+      data: {
+        ...(dto.alt !== undefined ? { alt: dto.alt?.trim() || null } : {}),
+        ...(dto.focalX !== undefined ? { focalX: dto.focalX } : {}),
+        ...(dto.focalY !== undefined ? { focalY: dto.focalY } : {}),
+        ...(dto.folder !== undefined ? { folder: dto.folder?.trim() || null } : {}),
+      },
+    });
+
+    return this.serialize(asset);
   }
 
   getLocalFilePath(key: string) {

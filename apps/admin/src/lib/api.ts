@@ -55,10 +55,122 @@ export type UserPurchaseFilter = "all" | "yes" | "no";
 export type UserColleagueFilter = "all" | "yes" | "no";
 export type AuthTokens = { accessToken: string; refreshToken?: string };
 
+export type MediaAsset = {
+  id: string;
+  key: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  alt?: string | null;
+  focalX: number;
+  focalY: number;
+  width?: number | null;
+  height?: number | null;
+  folder?: string | null;
+  createdAt?: string;
+};
+
+export type Lead = {
+  id: string;
+  type: string;
+  name: string;
+  phone: string;
+  email?: string | null;
+  message: string;
+  source?: string | null;
+  productId?: string | null;
+  status: string;
+  note?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CmsSectionRow = {
+  id: string;
+  key: string;
+  label: string;
+  title: string;
+  status: "DRAFT" | "PUBLISHED";
+  payload: Record<string, unknown>;
+  sortOrder: number;
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CmsRevision = {
+  id: string;
+  status: "DRAFT" | "PUBLISHED";
+  note?: string | null;
+  createdAt: string;
+  payload: Record<string, unknown>;
+};
+
+export type CmsDashboard = {
+  products: number;
+  collections: number;
+  projects: number;
+  drafts: number;
+  openLeads: number;
+  recent: CmsSectionRow[];
+};
+
+export type CollectionRow = {
+  id: string;
+  slug: string;
+  titleFa: string;
+  titleEn?: string | null;
+  description?: string | null;
+  coverUrl?: string | null;
+  heroUrl?: string | null;
+  published: boolean;
+  sortOrder: number;
+  productCount?: number;
+  updatedAt: string;
+};
+
+export type ProjectRow = {
+  id: string;
+  slug: string;
+  titleFa: string;
+  location?: string | null;
+  projectType?: string | null;
+  description?: string | null;
+  coverUrl?: string | null;
+  gallery: string[];
+  designer?: string | null;
+  year?: number | null;
+  featured: boolean;
+  published: boolean;
+  updatedAt: string;
+};
+
+export type ReportsSummary = {
+  orders: {
+    total: number;
+    byStatus: Record<string, number>;
+    revenueMinor: number;
+    currency: "IRR";
+  };
+  leads: {
+    total: number;
+    open: number;
+    byStatus: Record<string, number>;
+  };
+  inventory: {
+    skuCount: number;
+    lowStock: number;
+    outOfStock: number;
+    lowStockItems: Array<{ sku: string; productName: string; available: number }>;
+  };
+  generatedAt: string;
+};
+
 type RequestOptions = {
   method?: string;
   body?: unknown;
   token?: string | null;
+  searchParams?: Record<string, string | undefined>;
 };
 
 const ACCESS_TOKEN_KEY = "rcp_admin_token";
@@ -236,8 +348,18 @@ async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<
   const headers: HeadersInit = {};
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
 
+  let resolvedPath = path;
+  if (options.searchParams) {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(options.searchParams)) {
+      if (value) params.set(key, value);
+    }
+    const qs = params.toString();
+    if (qs) resolvedPath += (resolvedPath.includes("?") ? "&" : "?") + qs;
+  }
+
   const res = await authorizedFetch(
-    path,
+    resolvedPath,
     {
       method: options.method ?? "GET",
       headers,
@@ -258,10 +380,20 @@ export const api = {
     apiFetch<void>("/auth/otp/request", { method: "POST", body: { phone } }),
   verifyOtp: (phone: string, code: string) =>
     apiFetch<AuthTokens>("/auth/otp/verify", { method: "POST", body: { phone, code } }),
-  listProducts: () => apiFetch<{ data: ProductSummary[] }>("/products", { token: getAdminToken() }),
+  listProducts: (q?: string) =>
+    apiFetch<{ data: ProductSummary[] }>("/products", {
+      token: getAdminToken(),
+      searchParams: q ? { q } : undefined,
+    }),
   createProduct: (payload: Record<string, unknown>) =>
     apiFetch<ProductSummary>("/admin/products", {
       method: "POST",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  updateProduct: (id: string, payload: Record<string, unknown>) =>
+    apiFetch<ProductSummary>(`/admin/products/${encodeURIComponent(id)}`, {
+      method: "PATCH",
       token: getAdminToken(),
       body: payload,
     }),
@@ -352,9 +484,11 @@ export const api = {
       token: getAdminToken(),
       body: { sku, delta, reason },
     }),
-  uploadMedia: async (file: File) => {
+  uploadMedia: async (file: File, opts?: { alt?: string; folder?: string }) => {
     const form = new FormData();
     form.append("file", file);
+    if (opts?.alt) form.append("alt", opts.alt);
+    if (opts?.folder) form.append("folder", opts.folder);
     const res = await authorizedFetch("/admin/media/upload", {
       method: "POST",
       body: form,
@@ -362,8 +496,113 @@ export const api = {
     if (!res.ok) {
       await readApiError(res);
     }
-    return (await res.json()) as { id: string; url: string };
+    return (await res.json()) as MediaAsset;
   },
+  listMedia: (folder?: string) =>
+    apiFetch<{ data: MediaAsset[] }>("/admin/media", {
+      token: getAdminToken(),
+      searchParams: folder ? { folder } : undefined,
+    }),
+  updateMedia: (
+    id: string,
+    payload: { alt?: string; focalX?: number; focalY?: number; folder?: string | null },
+  ) =>
+    apiFetch<MediaAsset>(`/admin/media/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  listLeads: (status?: string) =>
+    apiFetch<{ data: Lead[] }>("/admin/leads", {
+      token: getAdminToken(),
+      searchParams: status ? { status } : undefined,
+    }),
+  updateLead: (id: string, payload: { status?: string; note?: string | null }) =>
+    apiFetch<Lead>(`/admin/leads/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  listCmsSections: () =>
+    apiFetch<{ data: CmsSectionRow[] }>("/admin/cms/sections", { token: getAdminToken() }),
+  getCmsSection: (key: string) =>
+    apiFetch<CmsSectionRow>(`/admin/cms/sections/${encodeURIComponent(key)}`, {
+      token: getAdminToken(),
+    }),
+  upsertCmsSection: (
+    key: string,
+    payload: {
+      title?: string;
+      payload?: Record<string, unknown>;
+      status?: "DRAFT" | "PUBLISHED";
+      enabled?: boolean;
+      sortOrder?: number;
+      revisionNote?: string;
+    },
+  ) =>
+    apiFetch<CmsSectionRow>(`/admin/cms/sections/${encodeURIComponent(key)}`, {
+      method: "PUT",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  reorderCmsSections: (keys: string[]) =>
+    apiFetch<{ data: CmsSectionRow[] }>("/admin/cms/sections/reorder", {
+      method: "PATCH",
+      token: getAdminToken(),
+      body: { keys },
+    }),
+  listCmsRevisions: (key: string) =>
+    apiFetch<{ data: CmsRevision[] }>(
+      `/admin/cms/sections/${encodeURIComponent(key)}/revisions`,
+      { token: getAdminToken() },
+    ),
+  restoreCmsRevision: (key: string, revisionId: string) =>
+    apiFetch<CmsSectionRow>(
+      `/admin/cms/sections/${encodeURIComponent(key)}/revisions/${encodeURIComponent(revisionId)}/restore`,
+      { method: "POST", token: getAdminToken() },
+    ),
+  getCmsDashboard: () =>
+    apiFetch<CmsDashboard>("/admin/cms/dashboard", { token: getAdminToken() }),
+  listCollections: () =>
+    apiFetch<{ data: CollectionRow[] }>("/admin/collections", { token: getAdminToken() }),
+  createCollection: (payload: Record<string, unknown>) =>
+    apiFetch<CollectionRow>("/admin/collections", {
+      method: "POST",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  updateCollection: (id: string, payload: Record<string, unknown>) =>
+    apiFetch<CollectionRow>(`/admin/collections/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  deleteCollection: (id: string) =>
+    apiFetch<{ deleted: boolean }>(`/admin/collections/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token: getAdminToken(),
+    }),
+  listProjects: () =>
+    apiFetch<{ data: ProjectRow[] }>("/admin/projects", { token: getAdminToken() }),
+  createProject: (payload: Record<string, unknown>) =>
+    apiFetch<ProjectRow>("/admin/projects", {
+      method: "POST",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  updateProject: (id: string, payload: Record<string, unknown>) =>
+    apiFetch<ProjectRow>(`/admin/projects/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      token: getAdminToken(),
+      body: payload,
+    }),
+  deleteProject: (id: string) =>
+    apiFetch<{ deleted: boolean }>(`/admin/projects/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      token: getAdminToken(),
+    }),
+  getReportsSummary: () =>
+    apiFetch<ReportsSummary>("/admin/reports/summary", { token: getAdminToken() }),
   listSuppliers: () =>
     apiFetch<{ data: Supplier[] }>("/admin/suppliers", { token: getAdminToken() }),
   createSupplier: (payload: {

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   generateProductDescriptionFa,
@@ -44,6 +45,15 @@ export default function ProductsPage() {
   const [descriptionFa, setDescriptionFa] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [descriptionTouched, setDescriptionTouched] = useState(false);
+  const [editing, setEditing] = useState<ProductSummary | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [editSaving, setEditSaving] = useState(false);
+  const [editTab, setEditTab] = useState<"general" | "pricing" | "specs" | "media" | "seo">("general");
+  const [editSkuNote, setEditSkuNote] = useState("");
+  const [editSeoKeywords, setEditSeoKeywords] = useState("");
+  const [editMediaUrl, setEditMediaUrl] = useState("");
+  const [editMediaId, setEditMediaId] = useState("");
 
   async function refresh() {
     setLoading(true);
@@ -446,6 +456,167 @@ export default function ProductsPage() {
         {message ? <p className="text-sm text-muted">{message}</p> : null}
       </form>
 
+      {editing ? (
+        <section className="max-w-2xl space-y-4 admin-card p-5">
+          <h2 className="text-sm font-medium">ویرایش محصول</h2>
+          <p className="text-xs text-muted" dir="ltr">
+            {editing.slug}
+          </p>
+          <div className="flex flex-wrap gap-1 border-b border-line pb-2">
+            {(
+              [
+                ["general", "عمومی"],
+                ["pricing", "قیمت"],
+                ["specs", "مشخصات"],
+                ["media", "رسانه"],
+                ["seo", "سئو"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setEditTab(id)}
+                className={`rounded-lg px-3 py-1.5 text-sm ${
+                  editTab === id ? "bg-teal-950 text-white" : "text-muted hover:bg-sand/50"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {editTab === "general" ? (
+            <div className="space-y-3">
+              <label className="block space-y-1 text-sm">
+                <span>نام</span>
+                <input
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="admin-input"
+                />
+              </label>
+              <label className="block space-y-1 text-sm">
+                <span>توضیحات</span>
+                <textarea
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  rows={4}
+                  className="admin-input"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {editTab === "pricing" ? (
+            <p className="text-sm text-muted">
+              قیمت خرید/فروش فعلی: {formatMoney(editing.purchasePrice?.amountMinor)} /{" "}
+              {formatMoney(editing.price?.amountMinor)}. برای تغییر عمده از{" "}
+              <Link href="/suppliers" className="text-teal-800 underline underline-offset-2">
+                تأمین‌کنندگان
+              </Link>{" "}
+              استفاده کنید.
+            </p>
+          ) : null}
+
+          {editTab === "specs" ? (
+            <div className="space-y-2 text-sm text-muted">
+              <p>دسته: {editing.attributes?.family ?? "—"}</p>
+              <p>سبک: {editing.attributes?.style ?? "—"}</p>
+              <p>مبدأ: {editing.attributes?.origin ?? "—"}</p>
+              <label className="block space-y-1 text-ink">
+                <span>یادداشت داخلی SKU</span>
+                <input
+                  value={editSkuNote}
+                  onChange={(e) => setEditSkuNote(e.target.value)}
+                  className="admin-input"
+                  placeholder="اختیاری"
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {editTab === "media" ? (
+            <div className="space-y-3">
+              {editMediaUrl ? (
+                <img src={editMediaUrl} alt="" className="aspect-video w-full rounded-xl object-cover" />
+              ) : (
+                <p className="text-sm text-muted">تصویر جدیدی انتخاب نشده.</p>
+              )}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  try {
+                    const asset = await api.uploadMedia(file, { folder: "products" });
+                    setEditMediaUrl(asset.url);
+                    setEditMediaId(asset.id);
+                  } catch (err) {
+                    setListMessage(formatAdminError(err, "آپلود ناموفق بود."));
+                  } finally {
+                    e.target.value = "";
+                  }
+                }}
+              />
+            </div>
+          ) : null}
+
+          {editTab === "seo" ? (
+            <label className="block space-y-1 text-sm">
+              <span>کلمات کلیدی URL / سئو</span>
+              <input
+                value={editSeoKeywords}
+                onChange={(e) => setEditSeoKeywords(e.target.value)}
+                className="admin-input"
+                dir="ltr"
+              />
+              <span className="admin-help">نامک فعلی: {editing.slug}</span>
+            </label>
+          ) : null}
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={editSaving}
+              onClick={async () => {
+                setEditSaving(true);
+                setListMessage("");
+                try {
+                  await api.updateProduct(editing.id, {
+                    nameFa: editName,
+                    descriptionFa: editDescription,
+                    ...(editMediaId ? { imageMediaId: editMediaId } : {}),
+                  });
+                  setEditing(null);
+                  setEditMediaId("");
+                  setEditMediaUrl("");
+                  setListMessage("محصول به‌روزرسانی شد.");
+                  await refresh();
+                } catch (err) {
+                  setListMessage(formatAdminError(err, "ویرایش ناموفق بود."));
+                } finally {
+                  setEditSaving(false);
+                }
+              }}
+              className="btn-primary"
+            >
+              {editSaving ? "…" : "ذخیره تغییرات"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(null);
+                setEditTab("general");
+              }}
+              className="btn-secondary"
+            >
+              انصراف
+            </button>
+          </div>
+        </section>
+      ) : null}
+
       <section>
         <h2 className="mb-3 text-sm font-medium">فهرست</h2>
         {listMessage ? <p className="mb-3 text-sm text-muted">{listMessage}</p> : null}
@@ -463,13 +634,14 @@ export default function ProductsPage() {
                   <th className="px-4 py-3 text-right font-medium">مبدأ</th>
                   <th className="px-4 py-3 text-right font-medium">قیمت خرید</th>
                   <th className="px-4 py-3 text-right font-medium">قیمت فروش</th>
+                  <th className="px-4 py-3 text-center font-medium w-20">ویرایش</th>
                   <th className="px-4 py-3 text-center font-medium w-16">حذف</th>
                 </tr>
               </thead>
               <tbody>
                 {products.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="px-4 py-6 text-muted">
+                    <td colSpan={9} className="px-4 py-6 text-muted">
                       محصولی نیست.
                     </td>
                   </tr>
@@ -483,6 +655,24 @@ export default function ProductsPage() {
                       <td className="px-4 py-3">{p.attributes?.origin ?? "—"}</td>
                       <td className="px-4 py-3">{formatMoney(p.purchasePrice?.amountMinor)}</td>
                       <td className="px-4 py-3">{formatMoney(p.price?.amountMinor)}</td>
+                      <td className="px-4 py-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditing(p);
+                            setEditName(p.name);
+                            setEditDescription("");
+                            setEditTab("general");
+                            setEditSkuNote("");
+                            setEditSeoKeywords("");
+                            setEditMediaUrl("");
+                            setEditMediaId("");
+                          }}
+                          className="rounded border border-line px-2 py-1 text-xs"
+                        >
+                          ویرایش
+                        </button>
+                      </td>
                       <td className="px-4 py-3 text-center">
                         {confirmDeleteId === p.id ? (
                           <div className="flex items-center justify-center gap-1">

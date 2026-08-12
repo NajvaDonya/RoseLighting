@@ -8,6 +8,7 @@ import {
 import { PrismaService } from "../platform/prisma.service";
 import { problem } from "../platform/http-error";
 import type { CreateProductDto } from "./dto/create-product.dto";
+import type { UpdateProductDto } from "./dto/update-product.dto";
 import { mapProductAttributes, resolveCategoryFilterIds } from "./product-attributes";
 import {
   buildProductImportTemplateCsv,
@@ -70,7 +71,7 @@ export class CatalogService {
     return { data: roots.map(mapNode) };
   }
 
-  async listProducts(categorySlug?: string, cursor?: string) {
+  async listProducts(categorySlug?: string, cursor?: string, q?: string) {
     const take = 20;
     const categoryIds = categorySlug
       ? await resolveCategoryFilterIds(async (slug) => {
@@ -81,12 +82,24 @@ export class CatalogService {
         }, categorySlug)
       : undefined;
 
+    const query = q?.trim();
     const products = await this.prisma.product.findMany({
       where: {
         deletedAt: null,
         status: ProductStatus.ACTIVE,
         ...(categoryIds?.length ? { categoryId: { in: categoryIds } } : {}),
         ...(cursor ? { id: { gt: cursor } } : {}),
+        ...(query
+          ? {
+              OR: [
+                { nameFa: { contains: query, mode: "insensitive" } },
+                { nameEn: { contains: query, mode: "insensitive" } },
+                { slug: { contains: query, mode: "insensitive" } },
+                { descriptionFa: { contains: query, mode: "insensitive" } },
+                { variants: { some: { sku: { contains: query, mode: "insensitive" }, deletedAt: null } } },
+              ],
+            }
+          : {}),
       },
       include: {
         category: { include: { parent: true } },
@@ -495,6 +508,92 @@ export class CatalogService {
     }
     if (err instanceof Error) return err.message;
     return "خطای ناشناخته";
+  }
+
+  async updateProduct(id: string, dto: UpdateProductDto) {
+    const existing = await this.prisma.product.findFirst({
+      where: { id, deletedAt: null },
+      include: { category: { include: { parent: true } }, variants: { where: { deletedAt: null } } },
+    });
+    if (!existing) {
+      throw problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "محصول یافت نشد.");
+    }
+
+    let category = existing.category;
+    if (dto.categoryId && dto.categoryId !== existing.categoryId) {
+      const next = await this.prisma.category.findFirst({
+        where: { id: dto.categoryId, deletedAt: null },
+        include: { parent: true },
+      });
+      if (!next) {
+        throw problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "دسته یافت نشد.");
+      }
+      category = next;
+    }
+
+    if (dto.supplierId && dto.supplierId !== existing.supplierId) {
+      const supplier = await this.prisma.supplier.findFirst({
+        where: { id: dto.supplierId, deletedAt: null },
+      });
+      if (!supplier) {
+        throw problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "تأمین‌کننده یافت نشد.");
+      }
+    }
+
+    let imageUrl = dto.imageUrl !== undefined ? dto.imageUrl : existing.imageUrl;
+    if (dto.imageMediaId) {
+      const asset = await this.prisma.mediaAsset.findFirst({
+        where: { id: dto.imageMediaId, deletedAt: null },
+      });
+      if (!asset) {
+        throw problem(HttpStatus.NOT_FOUND, "RESOURCE_NOT_FOUND", "تصویر انتخاب‌شده یافت نشد.");
+      }
+      imageUrl = asset.url;
+    }
+
+    const origin = dto.origin ?? existing.origin;
+    const nameFa = dto.nameFa?.trim() || existing.nameFa;
+    const seo = this.buildProductSeoFields(
+      {
+        nameFa,
+        slug: dto.slug,
+        descriptionFa: dto.descriptionFa,
+        variants: existing.variants.map((v) => ({
+          sku: v.sku,
+          priceMinor: Number(v.priceMinor),
+          purchasePriceMinor: Number(v.purchasePriceMinor),
+        })),
+      },
+      category,
+      origin,
+    );
+
+    if (seo.slug !== existing.slug) {
+      await this.ensureSlugAvailable(seo.slug);
+    }
+
+    try {
+      const product = await this.prisma.product.update({
+        where: { id },
+        data: {
+          slug: seo.slug,
+          nameFa,
+          nameEn: dto.nameEn !== undefined ? dto.nameEn : existing.nameEn,
+          descriptionFa: seo.descriptionFa,
+          descriptionEn:
+            dto.descriptionEn !== undefined ? dto.descriptionEn : existing.descriptionEn,
+          categoryId: dto.categoryId ?? existing.categoryId,
+          supplierId: dto.supplierId ?? existing.supplierId,
+          origin,
+          status: dto.status ?? existing.status,
+          imageUrl,
+          version: { increment: 1 },
+        },
+      });
+      return this.getBySlug(product.slug);
+    } catch (err) {
+      this.rethrowUniqueConstraint(err);
+    }
   }
 
   async deleteProduct(id: string) {

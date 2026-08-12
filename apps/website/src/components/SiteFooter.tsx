@@ -3,6 +3,9 @@ import { collections } from "@/data/showroom";
 
 const service = [
   { href: "/collections", label: "همه محصولات" },
+  { href: "/search", label: "جستجو" },
+  { href: "/wishlist", label: "علاقه‌مندی‌ها" },
+  { href: "/contact", label: "تماس و مشاوره" },
   { href: "/account", label: "حساب کاربری" },
   { href: "/cart", label: "سبد خرید" },
 ];

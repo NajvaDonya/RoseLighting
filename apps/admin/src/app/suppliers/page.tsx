@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 import {
   api,
   formatAdminError,
@@ -22,6 +23,10 @@ export default function SuppliersPage() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  const [nameFa, setNameFa] = useState("");
+  const [phone, setPhone] = useState("");
+  const [note, setNote] = useState("");
 
   const [adjustSupplierId, setAdjustSupplierId] = useState("");
   const [adjustTarget, setAdjustTarget] = useState<PriceAdjustTarget>("SELL");
@@ -75,20 +80,20 @@ export default function SuppliersPage() {
     };
   }, [adjustSupplierId]);
 
-  async function onCreate(e: FormEvent<HTMLFormElement>) {
+  async function onCreate(e: FormEvent) {
     e.preventDefault();
     setMessage("");
-    const formEl = e.currentTarget;
-    const form = new FormData(formEl);
     setSaving(true);
     try {
       await api.createSupplier({
-        nameFa: String(form.get("nameFa") ?? "").trim(),
-        phone: String(form.get("phone") ?? "").trim() || undefined,
-        note: String(form.get("note") ?? "").trim() || undefined,
+        nameFa: nameFa.trim(),
+        phone: phone.trim() || undefined,
+        note: note.trim() || undefined,
       });
       setMessage("تأمین‌کننده ایجاد شد.");
-      formEl.reset();
+      setNameFa("");
+      setPhone("");
+      setNote("");
       await refresh();
     } catch (err) {
       setMessage(formatAdminError(err, "ایجاد ناموفق بود."));
@@ -172,242 +177,235 @@ export default function SuppliersPage() {
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8">
       <header>
-        <h1 className="text-2xl font-semibold">تأمین‌کنندگان</h1>
-        <p className="mt-1 text-sm text-muted">مدیریت تأمین‌کنندگان و تغییر گروهی قیمت</p>
+        <h1 className="text-2xl font-semibold text-ink">تأمین‌کنندگان</h1>
+        <p className="mt-1 text-sm text-muted">
+          مدیریت تأمین‌کنندگان و تغییر گروهی قیمت خرید/فروش
+        </p>
       </header>
 
-      <form onSubmit={onCreate} className="max-w-xl space-y-4 border border-line bg-white p-5">
-        <h2 className="text-sm font-medium">افزودن تأمین‌کننده</h2>
-        <label className="block space-y-1 text-sm">
-          <span>نام</span>
-          <input
-            name="nameFa"
-            required
-            className="w-full border border-line px-3 py-2 outline-none focus:border-accent"
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>تلفن (اختیاری)</span>
-          <input
-            name="phone"
-            dir="ltr"
-            className="w-full border border-line px-3 py-2 text-left outline-none focus:border-accent"
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>یادداشت (اختیاری)</span>
-          <textarea
-            name="note"
-            rows={2}
-            className="w-full border border-line px-3 py-2 outline-none focus:border-accent"
-          />
-        </label>
-        <button
-          type="submit"
-          disabled={saving}
-          className="bg-ink px-4 py-2 text-sm text-white disabled:opacity-50"
-        >
-          ذخیره
-        </button>
-        {message ? <p className="text-sm text-muted">{message}</p> : null}
-      </form>
+      {error ? <p className="text-sm text-red-700">{error}</p> : null}
+      {message ? <p className="text-sm text-teal-800">{message}</p> : null}
 
-      <section>
-        <h2 className="mb-3 text-sm font-medium">فهرست</h2>
-        {loading ? <p className="text-sm text-muted">در حال بارگذاری…</p> : null}
-        {error ? <p className="text-sm text-muted">{error}</p> : null}
-        {!loading && !error ? (
-          <div className="overflow-x-auto border border-line bg-white">
-            <table className="w-full text-sm">
-              <thead className="border-b border-line text-muted">
-                <tr>
-                  <th className="px-4 py-3 text-right font-medium">نام</th>
-                  <th className="px-4 py-3 text-right font-medium">تلفن</th>
-                  <th className="px-4 py-3 text-right font-medium">تعداد محصولات</th>
-                  <th className="px-4 py-3 text-center font-medium">عملیات</th>
-                </tr>
-              </thead>
-              <tbody>
-                {suppliers.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-4 py-6 text-muted">
-                      تأمین‌کننده‌ای نیست.
-                    </td>
-                  </tr>
-                ) : (
-                  suppliers.map((s) => (
-                    <tr key={s.id} className="border-b border-line last:border-0">
-                      <td className="px-4 py-3">
-                        {editingId === s.id ? (
-                          <input
-                            value={editName}
-                            onChange={(e) => setEditName(e.target.value)}
-                            className="w-full border border-line px-2 py-1"
-                          />
-                        ) : (
-                          s.nameFa
-                        )}
-                      </td>
-                      <td className="px-4 py-3" dir="ltr">
-                        {editingId === s.id ? (
-                          <input
-                            value={editPhone}
-                            onChange={(e) => setEditPhone(e.target.value)}
-                            className="w-full border border-line px-2 py-1 text-left"
-                            dir="ltr"
-                          />
-                        ) : (
-                          s.phone || "—"
-                        )}
-                      </td>
-                      <td className="px-4 py-3">{s.productCount}</td>
-                      <td className="px-4 py-3">
-                        {editingId === s.id ? (
-                          <div className="flex flex-col gap-2">
-                            <textarea
-                              value={editNote}
-                              onChange={(e) => setEditNote(e.target.value)}
-                              rows={2}
-                              placeholder="یادداشت"
-                              className="w-full border border-line px-2 py-1 text-right"
-                            />
-                            <div className="flex justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => void saveEdit()}
-                                disabled={saving}
-                                className="rounded bg-ink px-2 py-1 text-xs text-white disabled:opacity-50"
-                              >
-                                ذخیره
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setEditingId(null)}
-                                className="rounded border border-line px-2 py-1 text-xs"
-                              >
-                                انصراف
-                              </button>
-                            </div>
-                          </div>
-                        ) : confirmDeleteId === s.id ? (
-                          <div className="flex items-center justify-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => void onDelete(s.id)}
-                              disabled={deletingId === s.id}
-                              className="rounded bg-red-600 px-2 py-1 text-xs text-white disabled:opacity-50"
-                            >
-                              {deletingId === s.id ? "…" : "بله"}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="rounded border border-line px-2 py-1 text-xs"
-                            >
-                              خیر
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => startEdit(s)}
-                              className="text-xs text-muted hover:text-ink"
-                            >
-                              ویرایش
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(s.id)}
-                              className="text-xs text-muted hover:text-red-600"
-                            >
-                              حذف
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+      <div className="grid gap-6 xl:grid-cols-[1fr_340px_340px]">
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium text-ink">فهرست</h2>
+          {loading ? <p className="text-sm text-muted">در حال بارگذاری…</p> : null}
+          {!loading && !suppliers.length ? (
+            <div className="admin-card p-8 text-sm text-muted">تأمین‌کننده‌ای ثبت نشده.</div>
+          ) : null}
+          {suppliers.map((s) => (
+            <div key={s.id} className="admin-card space-y-3 p-4">
+              {editingId === s.id ? (
+                <>
+                  <div>
+                    <label className="admin-label">نام</label>
+                    <input
+                      className="admin-input"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">تلفن</label>
+                    <input
+                      className="admin-input"
+                      dir="ltr"
+                      value={editPhone}
+                      onChange={(e) => setEditPhone(e.target.value)}
+                    />
+                  </div>
+                  <div>
+                    <label className="admin-label">یادداشت</label>
+                    <textarea
+                      className="admin-input min-h-[72px]"
+                      value={editNote}
+                      onChange={(e) => setEditNote(e.target.value)}
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={saving}
+                      onClick={() => void saveEdit()}
+                    >
+                      ذخیره
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => setEditingId(null)}
+                    >
+                      انصراف
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">{s.nameFa}</p>
+                    <p className="mt-1 text-xs text-muted" dir="ltr">
+                      {s.phone || "—"}
+                    </p>
+                    <p className="mt-1 text-xs text-muted">
+                      {new Intl.NumberFormat("fa-IR").format(s.productCount)} محصول
+                      {s.note ? ` · ${s.note}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {confirmDeleteId === s.id ? (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-primary bg-red-700 hover:bg-red-800"
+                          disabled={deletingId === s.id}
+                          onClick={() => void onDelete(s.id)}
+                        >
+                          {deletingId === s.id ? "…" : "تأیید حذف"}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => setConfirmDeleteId(null)}
+                        >
+                          خیر
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => startEdit(s)}
+                        >
+                          ویرایش
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-ghost text-red-700"
+                          onClick={() => setConfirmDeleteId(s.id)}
+                          aria-label={`حذف ${s.nameFa}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))}
+        </section>
+
+        <form onSubmit={onCreate} className="admin-card h-fit space-y-4 p-5">
+          <h2 className="font-medium text-ink">افزودن تأمین‌کننده</h2>
+          <div>
+            <label className="admin-label">نام</label>
+            <input
+              className="admin-input"
+              required
+              value={nameFa}
+              onChange={(e) => setNameFa(e.target.value)}
+            />
           </div>
-        ) : null}
-      </section>
+          <div>
+            <label className="admin-label">تلفن (اختیاری)</label>
+            <input
+              className="admin-input"
+              dir="ltr"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
+          </div>
+          <div>
+            <label className="admin-label">یادداشت (اختیاری)</label>
+            <textarea
+              className="admin-input min-h-[72px]"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+          <button type="submit" className="btn-primary w-full" disabled={saving}>
+            <Plus className="h-4 w-4" />
+            {saving ? "…" : "ایجاد"}
+          </button>
+        </form>
 
-      <form onSubmit={onAdjust} className="max-w-xl space-y-4 border border-line bg-white p-5">
-        <h2 className="text-sm font-medium">تغییر گروهی قیمت</h2>
-        <label className="block space-y-1 text-sm">
-          <span>تأمین‌کننده</span>
-          <select
-            required
-            value={adjustSupplierId}
-            onChange={(e) => setAdjustSupplierId(e.target.value)}
-            className="w-full border border-line px-3 py-2 outline-none focus:border-accent"
-          >
-            <option value="" disabled>
-              انتخاب تأمین‌کننده
-            </option>
-            {suppliers.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.nameFa} ({s.productCount} محصول)
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>هدف قیمت</span>
-          <select
-            value={adjustTarget}
-            onChange={(e) => setAdjustTarget(e.target.value as PriceAdjustTarget)}
-            className="w-full border border-line px-3 py-2 outline-none focus:border-accent"
-          >
-            <option value="SELL">قیمت فروش</option>
-            <option value="PURCHASE">قیمت خرید</option>
-            <option value="BOTH">هر دو</option>
-          </select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>نوع تغییر</span>
-          <select
-            value={adjustMode}
-            onChange={(e) => setAdjustMode(e.target.value as PriceAdjustMode)}
-            className="w-full border border-line px-3 py-2 outline-none focus:border-accent"
-          >
-            <option value="PERCENT">درصد</option>
-            <option value="FIXED">مبلغ ثابت (ریال)</option>
-          </select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>
-            {adjustMode === "PERCENT"
-              ? "مقدار درصد (مثبت = افزایش، منفی = کاهش)"
-              : "مقدار ریال (مثبت = افزایش، منفی = کاهش)"}
-          </span>
-          <input
-            type="number"
-            required
-            value={adjustValue}
-            onChange={(e) => setAdjustValue(e.target.value)}
-            className="w-full border border-line px-3 py-2 outline-none focus:border-accent"
-          />
-        </label>
-        {preview ? (
-          <p className="text-sm text-muted">
-            تحت تأثیر: {preview.updatedProducts} محصول، {preview.updatedVariants} تنوع
+        <form onSubmit={onAdjust} className="admin-card h-fit space-y-4 p-5">
+          <h2 className="font-medium text-ink">تغییر گروهی قیمت</h2>
+          <p className="text-xs text-muted">
+            عدد مثبت = افزایش، عدد منفی = کاهش. روی همه محصولات آن تأمین‌کننده اعمال می‌شود.
           </p>
-        ) : null}
-        <button
-          type="submit"
-          disabled={adjusting}
-          className="bg-ink px-4 py-2 text-sm text-white disabled:opacity-50"
-        >
-          اعمال تغییر قیمت
-        </button>
-        {adjustMessage ? <p className="text-sm text-muted">{adjustMessage}</p> : null}
-      </form>
+          <div>
+            <label className="admin-label">تأمین‌کننده</label>
+            <select
+              required
+              className="admin-input"
+              value={adjustSupplierId}
+              onChange={(e) => setAdjustSupplierId(e.target.value)}
+            >
+              <option value="" disabled>
+                انتخاب تأمین‌کننده
+              </option>
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.nameFa} ({s.productCount} محصول)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="admin-label">هدف قیمت</label>
+            <select
+              className="admin-input"
+              value={adjustTarget}
+              onChange={(e) => setAdjustTarget(e.target.value as PriceAdjustTarget)}
+            >
+              <option value="SELL">قیمت فروش</option>
+              <option value="PURCHASE">قیمت خرید</option>
+              <option value="BOTH">هر دو</option>
+            </select>
+          </div>
+          <div>
+            <label className="admin-label">نوع تغییر</label>
+            <select
+              className="admin-input"
+              value={adjustMode}
+              onChange={(e) => setAdjustMode(e.target.value as PriceAdjustMode)}
+            >
+              <option value="PERCENT">درصد</option>
+              <option value="FIXED">مبلغ ثابت (ریال)</option>
+            </select>
+          </div>
+          <div>
+            <label className="admin-label">
+              {adjustMode === "PERCENT" ? "مقدار درصد" : "مقدار ریال"}
+            </label>
+            <input
+              type="number"
+              required
+              className="admin-input"
+              dir="ltr"
+              value={adjustValue}
+              onChange={(e) => setAdjustValue(e.target.value)}
+              placeholder={adjustMode === "PERCENT" ? "مثال: 10 یا -5" : "مثال: 100000 یا -50000"}
+            />
+            <p className="admin-help">مثبت = افزایش · منفی = کاهش</p>
+          </div>
+          {preview ? (
+            <p className="text-sm text-muted">
+              تحت تأثیر: {new Intl.NumberFormat("fa-IR").format(preview.updatedProducts)} محصول،{" "}
+              {new Intl.NumberFormat("fa-IR").format(preview.updatedVariants)} تنوع
+            </p>
+          ) : null}
+          <button type="submit" className="btn-primary w-full" disabled={adjusting}>
+            {adjusting ? "…" : "اعمال تغییر قیمت"}
+          </button>
+          {adjustMessage ? <p className="text-sm text-teal-800">{adjustMessage}</p> : null}
+        </form>
+      </div>
     </div>
   );
 }

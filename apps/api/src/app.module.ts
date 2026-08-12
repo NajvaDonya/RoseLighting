@@ -11,6 +11,12 @@ import { SuppliersModule } from "./suppliers/suppliers.module";
 import { SettingsModule } from "./settings/settings.module";
 import { UsersModule } from "./users/users.module";
 import { NotificationsModule } from "./notifications/notifications.module";
+import { WishlistModule } from "./wishlist/wishlist.module";
+import { LeadsModule } from "./leads/leads.module";
+import { CmsModule } from "./cms/cms.module";
+import { CollectionsModule } from "./collections/collections.module";
+import { ProjectsModule } from "./projects/projects.module";
+import { ReportsModule } from "./reports/reports.module";
 import { CorrelationMiddleware } from "./platform/correlation.middleware";
 import { RateLimitMiddleware } from "./platform/rate-limit.middleware";
 
@@ -31,6 +37,12 @@ import { RateLimitMiddleware } from "./platform/rate-limit.middleware";
     SuppliersModule,
     SettingsModule,
     UsersModule,
+    WishlistModule,
+    LeadsModule,
+    CmsModule,
+    CollectionsModule,
+    ProjectsModule,
+    ReportsModule,
   ],
   providers: [CorrelationMiddleware, RateLimitMiddleware],
 })

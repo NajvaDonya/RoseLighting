@@ -49,6 +49,18 @@ enum InventoryMovementType {
   SALE
 }
 
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  CLOSED
+}
+
+enum LeadType {
+  CONTACT
+  CONSULTATION
+}
+
 model User {
   id            String         @id @default(uuid()) @db.Uuid
   phone         String         @unique @db.VarChar(20)
@@ -60,6 +72,7 @@ model User {
   carts         Cart[]
   orders        Order[]
   addresses     Address[]
+  wishlists     Wishlist[]
   auditLogs     AuditLog[]     @relation("AuditActor")
   createdAt     DateTime       @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime       @updatedAt @db.Timestamptz(3)
@@ -184,6 +197,8 @@ model Product {
   origin        ProductOrigin    @default(DOMESTIC)
   imageUrl      String?          @db.VarChar(500)
   variants      ProductVariant[]
+  wishlistItems WishlistItem[]
+  collections   CollectionProduct[]
   createdAt     DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt     DateTime         @updatedAt @db.Timestamptz(3)
   deletedAt     DateTime?        @db.Timestamptz(3)
@@ -192,6 +207,7 @@ model Product {
   @@index([categoryId, status])
   @@index([supplierId])
   @@index([deletedAt])
+  @@index([nameFa])
 }
 
 model ProductVariant {
@@ -356,8 +372,139 @@ model MediaAsset {
   url       String    @db.VarChar(500)
   mimeType  String    @db.VarChar(120)
   sizeBytes Int
+  alt       String?   @db.VarChar(300)
+  focalX    Float     @default(0.5)
+  focalY    Float     @default(0.5)
+  width     Int?
+  height    Int?
+  folder    String?   @db.VarChar(120)
   createdAt DateTime  @default(now()) @db.Timestamptz(3)
   deletedAt DateTime? @db.Timestamptz(3)
+
+  @@index([folder, createdAt])
+  @@index([deletedAt])
+}
+
+model Wishlist {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String?        @db.Uuid
+  user      User?          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  guestKey  String?        @db.VarChar(64)
+  items     WishlistItem[]
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime       @updatedAt @db.Timestamptz(3)
+
+  @@index([userId])
+  @@index([guestKey])
+}
+
+model WishlistItem {
+  id         String   @id @default(uuid()) @db.Uuid
+  wishlistId String   @db.Uuid
+  wishlist   Wishlist @relation(fields: [wishlistId], references: [id], onDelete: Cascade)
+  productId  String   @db.Uuid
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([wishlistId, productId])
+  @@index([productId])
+}
+
+model Lead {
+  id        String     @id @default(uuid()) @db.Uuid
+  type      LeadType   @default(CONTACT)
+  name      String     @db.VarChar(200)
+  phone     String     @db.VarChar(20)
+  email     String?    @db.VarChar(320)
+  message   String     @db.Text
+  source    String?    @db.VarChar(120)
+  productId String?    @db.Uuid
+  status    LeadStatus @default(NEW)
+  note      String?    @db.Text
+  createdAt DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([phone])
+}
+
+enum CmsSectionStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model CmsSection {
+  id        String              @id @default(uuid()) @db.Uuid
+  key       String              @unique @db.VarChar(80)
+  title     String              @db.VarChar(200)
+  status    CmsSectionStatus    @default(DRAFT)
+  payload   Json                @default("{}")
+  sortOrder Int                 @default(0)
+  enabled   Boolean             @default(true)
+  updatedBy String?             @db.Uuid
+  revisions CmsSectionRevision[]
+  createdAt DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@index([sortOrder])
+}
+
+model CmsSectionRevision {
+  id        String           @id @default(uuid()) @db.Uuid
+  sectionId String           @db.Uuid
+  section   CmsSection       @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  payload   Json
+  status    CmsSectionStatus
+  note      String?          @db.VarChar(300)
+  createdBy String?          @db.Uuid
+  createdAt DateTime         @default(now()) @db.Timestamptz(3)
+
+  @@index([sectionId, createdAt])
+}
+
+model Collection {
+  id          String             @id @default(uuid()) @db.Uuid
+  slug        String             @unique @db.VarChar(80)
+  titleFa     String             @db.VarChar(200)
+  titleEn     String?            @db.VarChar(200)
+  description String?            @db.Text
+  coverUrl    String?            @db.VarChar(500)
+  heroUrl     String?            @db.VarChar(500)
+  published   Boolean            @default(false)
+  sortOrder   Int                @default(0)
+  products    CollectionProduct[]
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime           @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?          @db.Timestamptz(3)
+}
+
+model CollectionProduct {
+  collectionId String     @db.Uuid
+  productId    String     @db.Uuid
+  collection   Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  product      Product    @relation(fields: [productId], references: [id], onDelete: Restrict)
+  sortOrder    Int        @default(0)
+
+  @@id([collectionId, productId])
+  @@index([productId])
+}
+
+model Project {
+  id          String    @id @default(uuid()) @db.Uuid
+  slug        String    @unique @db.VarChar(80)
+  titleFa     String    @db.VarChar(200)
+  location    String?   @db.VarChar(200)
+  projectType String?   @db.VarChar(120)
+  description String?   @db.Text
+  coverUrl    String?   @db.VarChar(500)
+  gallery     Json      @default("[]")
+  designer    String?   @db.VarChar(200)
+  year        Int?
+  featured    Boolean   @default(false)
+  published   Boolean   @default(false)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
 }
 
 model AuditLog {

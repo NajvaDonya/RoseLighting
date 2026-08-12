@@ -9,6 +9,7 @@ import { RateLimitService } from "../platform/rate-limit.service";
 import { problem } from "../platform/http-error";
 import { SmsService } from "../notifications/sms.service";
 import { CommerceService } from "../commerce/commerce.service";
+import { WishlistService } from "../wishlist/wishlist.service";
 
 @Injectable()
 export class AuthService {
@@ -20,6 +21,8 @@ export class AuthService {
     private readonly rateLimit: RateLimitService,
     @Inject(forwardRef(() => CommerceService))
     private readonly commerce: CommerceService,
+    @Inject(forwardRef(() => WishlistService))
+    private readonly wishlist: WishlistService,
   ) {}
 
   async requestOtp(phone: string): Promise<{ accepted: true }> {
@@ -112,6 +115,7 @@ export class AuthService {
 
     if (guestKey) {
       await this.commerce.mergeGuestCart(user.id, guestKey);
+      await this.wishlist.mergeGuestIntoUser(user.id, guestKey);
     }
 
     const roles = user.roles.map((r) => r.role.key);

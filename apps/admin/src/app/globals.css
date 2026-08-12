@@ -3,33 +3,43 @@
 @tailwind utilities;
 
 :root {
-  --color-ink: #021a24;
-  --color-paper: #fbfaf6;
-  --color-line: rgba(19, 113, 129, 0.16);
-  --color-accent: #0a5561;
-  --color-muted: #557079;
-  --color-logo-gradient: linear-gradient(
-    180deg,
-    #C2A46A 0%,
-    #B08D57 45%,
-    #9D7A3C 100%
-  );
+  /* Channel values so Tailwind opacity modifiers (e.g. bg-sand/40) work */
+  --color-ink: 2 26 36;
+  --color-teal-950: 2 26 36;
+  --color-teal-900: 0 44 56;
+  --color-teal-800: 0 63 74;
+  --color-teal-700: 10 85 97;
+  --color-teal-600: 19 113 129;
+  --color-canvas: 247 244 239;
+  --color-paper: 251 250 247;
+  --color-sand: 239 233 223;
+  --color-line: 2 26 36;
+  --color-line-strong: 2 26 36;
+  --color-accent: 10 85 97;
+  --color-muted: 109 129 137;
+  --color-gold: 199 179 122;
+  --color-gold-deep: 157 122 60;
+  --color-success: 61 122 92;
+  --color-logo-gradient: linear-gradient(180deg, #c2a46a 0%, #b08d57 45%, #9d7a3c 100%);
   --color-brand-gradient: linear-gradient(
     135deg,
-    #021A24 0%,
-    #002C38 25%,
-    #003F4A 50%,
-    #0A5561 75%,
+    #021a24 0%,
+    #002c38 25%,
+    #003f4a 50%,
+    #0a5561 75%,
     #137181 100%
   );
+  --sidebar-width: 16.5rem;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background: var(--color-paper);
-  color: var(--color-ink);
+  direction: rtl;
+  background: rgb(var(--color-canvas));
+  color: rgb(var(--color-ink));
   font-family: var(--font-sans), sans-serif;
+  text-align: right;
 }
 
 a {
@@ -42,4 +52,41 @@ a {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+}
+
+@layer components {
+  .admin-card {
+    @apply rounded-2xl border border-line bg-white shadow-sm;
+  }
+  .admin-input {
+    @apply w-full rounded-xl border border-line bg-paper px-4 py-3 text-sm outline-none transition focus:border-teal-700;
+  }
+  .admin-label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .admin-help {
+    @apply mt-1 text-xs text-muted;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-teal-950 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-teal-900 disabled:opacity-50;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-medium text-ink transition disabled:opacity-50;
+  }
+  .btn-secondary:hover {
+    background-color: rgb(var(--color-sand) / 0.4);
+  }
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm text-muted transition;
+  }
+  .btn-ghost:hover {
+    background-color: rgb(var(--color-sand) / 0.5);
+    color: rgb(var(--color-ink));
+  }
+  .status-published {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs text-emerald-800;
+  }
+  .status-draft {
+    @apply inline-flex items-center gap-1.5 rounded-full bg-stone-100 px-2.5 py-1 text-xs text-stone-600;
+  }
 }

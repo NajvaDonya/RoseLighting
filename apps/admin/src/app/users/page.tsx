@@ -65,7 +65,6 @@ export default function UsersPage() {
 
   useEffect(() => {
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when applied filters change
   }, [appliedPurchase, appliedColleague, appliedQ]);
 
   function onApply(e: FormEvent) {

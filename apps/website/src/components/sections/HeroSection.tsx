@@ -7,9 +7,35 @@ import { LuxeImage } from "@/components/ui/LuxeImage";
 import { EASE_LUXE } from "@/components/ui/Reveal";
 import { heroImage } from "@/data/showroom";
 
-const headingLines = ["نور، به‌مثابه", "جواهرِ فضا"];
+const defaultHeadingLines = ["نور، به‌مثابه", "جواهرِ فضا"];
 
-export function HeroSection() {
+export type HeroContent = {
+  eyebrow?: string;
+  headlineLines?: string[];
+  subcopy?: string;
+  ctaLabel?: string;
+  ctaHref?: string;
+  secondaryCtaLabel?: string;
+  secondaryCtaHref?: string;
+  imageUrl?: string;
+  mobileImageUrl?: string;
+};
+
+export function HeroSection({ content }: { content?: HeroContent }) {
+  const headingLines = content?.headlineLines?.length
+    ? content.headlineLines
+    : defaultHeadingLines;
+  const eyebrow = content?.eyebrow ?? "ROSE LIGHTING — MILANO EDIT";
+  const subcopy =
+    content?.subcopy ??
+    "گالری روشنایی رز؛ جایی برای انتخاب لوستر و چراغ‌هایی که فضا را نه فقط روشن، بلکه تعریف می‌کنند.";
+  const ctaLabel = content?.ctaLabel ?? "ورود به گالری";
+  const ctaHref = content?.ctaHref ?? "/collections";
+  const secondaryCtaLabel = content?.secondaryCtaLabel ?? "مشاهده مجموعه‌ها";
+  const secondaryCtaHref = content?.secondaryCtaHref ?? "#collections";
+  const imageSrc = content?.imageUrl || heroImage.src;
+  const imageAlt = heroImage.alt;
+
   const ref = useRef<HTMLElement>(null);
   const reduced = useReducedMotion();
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end start"] });
@@ -24,8 +50,8 @@ export function HeroSection() {
         className="absolute inset-0 h-[118%] will-change-transform"
       >
         <LuxeImage
-          src={heroImage.src}
-          alt={heroImage.alt}
+          src={imageSrc}
+          alt={imageAlt}
           focalPoint={heroImage.focalPoint}
           aspect="fill"
           sizes="100vw"
@@ -57,7 +83,7 @@ export function HeroSection() {
               transition={{ duration: 1, delay: 0.15, ease: EASE_LUXE }}
               className="eyebrow font-display text-canvas/70"
             >
-              ROSE LIGHTING — MILANO EDIT
+              {eyebrow}
             </motion.p>
 
             <h1 className="mt-6 text-display-xl font-light leading-[1.18] text-canvas">
@@ -81,8 +107,7 @@ export function HeroSection() {
               transition={{ duration: 1, delay: 0.7, ease: EASE_LUXE }}
               className="mt-7 max-w-lg text-body-lg text-canvas/78"
             >
-              گالری روشنایی رز؛ جایی برای انتخاب لوستر و چراغ‌هایی که فضا را نه فقط روشن، بلکه
-              تعریف می‌کنند.
+              {subcopy}
             </motion.p>
 
             <motion.div
@@ -92,16 +117,16 @@ export function HeroSection() {
               className="mt-11 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5"
             >
               <Link
-                href="/collections"
+                href={ctaHref}
                 className="inline-flex items-center justify-center rounded-full bg-canvas px-9 py-4 text-body-sm font-medium text-teal-900 transition-all duration-700 ease-luxe hover:-translate-y-0.5 hover:bg-white"
               >
-                ورود به گالری
+                {ctaLabel}
               </Link>
               <Link
-                href="#collections"
+                href={secondaryCtaHref}
                 className="inline-flex items-center justify-center rounded-full border border-canvas/35 px-9 py-4 text-body-sm text-canvas transition-all duration-700 ease-luxe hover:border-gold hover:text-gold"
               >
-                مشاهده مجموعه‌ها
+                {secondaryCtaLabel}
               </Link>
             </motion.div>
           </div>

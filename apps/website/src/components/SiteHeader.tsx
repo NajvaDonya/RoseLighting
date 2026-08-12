@@ -7,8 +7,9 @@ import { useEffect, useState } from "react";
 
 const links = [
   { href: "/collections", label: "مجموعه‌ها" },
-  { href: "/categories/chandelier", label: "لوستر" },
-  { href: "/categories/wall-light", label: "دیوارکوب" },
+  { href: "/search", label: "جستجو" },
+  { href: "/wishlist", label: "علاقه‌مندی‌ها" },
+  { href: "/contact", label: "تماس" },
   { href: "/cart", label: "سبد خرید" },
   { href: "/account", label: "حساب کاربری" },
 ];

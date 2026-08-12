@@ -112,11 +112,56 @@ async function apiFetch<T>(path: string, options: RequestOptions = {}): Promise<
 export const api = {
   health: () => apiFetch<{ status: string }>("/health"),
   listCategories: () => apiFetch<{ data: Category[] }>("/categories"),
-  listProducts: (categorySlug?: string, cursor?: string) =>
+  listProducts: (categorySlug?: string, cursor?: string, q?: string) =>
     apiFetch<{ data: ProductSummary[]; meta?: { nextCursor?: string | null } }>("/products", {
-      searchParams: { categorySlug, cursor },
+      searchParams: { categorySlug, cursor, q },
+    }),
+  searchProducts: (q: string, categorySlug?: string, cursor?: string) =>
+    apiFetch<{ data: ProductSummary[]; meta?: { nextCursor?: string | null } }>("/search", {
+      searchParams: { q, categorySlug, cursor },
     }),
   getProduct: (slug: string) => apiFetch<ProductDetail>(`/products/${encodeURIComponent(slug)}`),
+  getWishlist: (opts: { token?: string | null; guestKey?: string | null }) =>
+    apiFetch<{
+      id: string;
+      items: Array<{
+        id: string;
+        productId: string;
+        slug: string;
+        name: string;
+        imageUrl?: string | null;
+        price: Money;
+        variantId?: string | null;
+      }>;
+    }>("/wishlist", opts),
+  addWishlistItem: (
+    opts: { token?: string | null; guestKey?: string | null },
+    productId: string,
+  ) =>
+    apiFetch<{ id: string; items: unknown[] }>("/wishlist/items", {
+      method: "POST",
+      ...opts,
+      body: { productId },
+    }),
+  removeWishlistItem: (
+    opts: { token?: string | null; guestKey?: string | null },
+    productId: string,
+  ) =>
+    apiFetch<{ id: string; items: unknown[] }>(
+      `/wishlist/items/${encodeURIComponent(productId)}`,
+      { method: "DELETE", ...opts },
+    ),
+  createLead: (payload: {
+    type?: "CONTACT" | "CONSULTATION";
+    name: string;
+    phone: string;
+    email?: string;
+    message: string;
+    source?: string;
+    productId?: string;
+  }) => apiFetch<{ id: string }>("/leads", { method: "POST", body: payload }),
+  getHomeCms: () =>
+    apiFetch<{ data: Record<string, Record<string, unknown>> }>("/cms/pages/home"),
   getCart: (opts: { token?: string | null; guestKey?: string | null }) =>
     apiFetch<Cart>("/cart", opts),
   addCartItem: (

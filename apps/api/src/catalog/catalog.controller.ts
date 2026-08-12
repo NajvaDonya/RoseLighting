@@ -5,6 +5,7 @@ import {
   Get,
   Header,
   Param,
+  Patch,
   Post,
   Query,
   Res,
@@ -17,6 +18,7 @@ import { memoryStorage } from "multer";
 import type { Response } from "express";
 import { CatalogService } from "./catalog.service";
 import { CreateProductDto } from "./dto/create-product.dto";
+import { UpdateProductDto } from "./dto/update-product.dto";
 import { AuthGuard } from "../identity/auth.guard";
 import { PermissionsGuard } from "../identity/permissions.guard";
 import { Permissions } from "../identity/permissions.decorator";
@@ -34,8 +36,18 @@ export class CatalogController {
   listProducts(
     @Query("categorySlug") categorySlug?: string,
     @Query("cursor") cursor?: string,
+    @Query("q") q?: string,
   ) {
-    return this.catalog.listProducts(categorySlug, cursor);
+    return this.catalog.listProducts(categorySlug, cursor, q);
+  }
+
+  @Get("search")
+  search(
+    @Query("q") q?: string,
+    @Query("categorySlug") categorySlug?: string,
+    @Query("cursor") cursor?: string,
+  ) {
+    return this.catalog.listProducts(categorySlug, cursor, q);
   }
 
   @Get("products/:slug")
@@ -71,6 +83,13 @@ export class CatalogController {
   @Permissions("product:create:any")
   createProduct(@Body() dto: CreateProductDto) {
     return this.catalog.createProduct(dto);
+  }
+
+  @Patch("admin/products/:id")
+  @UseGuards(AuthGuard, PermissionsGuard)
+  @Permissions("product:update:any")
+  updateProduct(@Param("id") id: string, @Body() dto: UpdateProductDto) {
+    return this.catalog.updateProduct(id, dto);
   }
 
   @Delete("admin/products/:id")

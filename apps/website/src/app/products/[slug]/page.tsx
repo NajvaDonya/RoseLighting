@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddToCartButton } from "@/components/AddToCartButton";
+import { AddToWishlistButton } from "@/components/AddToWishlistButton";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { Reveal } from "@/components/ui/Reveal";
 import { findShowroomProduct, showroomProductToDetail } from "@/data/adapters";
 import { fallbackProductImage } from "@/data/showroom";
 import { api, formatMoney, type ProductDetail } from "@/lib/api";
-import { buildMetadata } from "@/lib/seo";
+import { absoluteUrl, buildMetadata } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -105,12 +106,34 @@ export default async function ProductPage({ params }: Props) {
               </dl>
             ) : null}
 
-            <div className="mt-10">
+            <div className="mt-10 flex flex-col gap-4">
               <AddToCartButton variantId={variantId} />
+              <AddToWishlistButton productId={product.id} />
             </div>
           </Reveal>
         </div>
       </div>
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "Product",
+            name: product.name,
+            description: product.description,
+            image: product.imageUrl ? [product.imageUrl] : undefined,
+            sku: product.variants?.[0]?.sku,
+            offers: {
+              "@type": "Offer",
+              url: absoluteUrl(`/products/${product.slug}`),
+              priceCurrency: product.price?.currency ?? "IRR",
+              price: product.price?.amountMinor ?? product.variants?.[0]?.price?.amountMinor,
+              availability: "https://schema.org/InStock",
+            },
+          }),
+        }}
+      />
     </div>
   );
 }
